@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+    <!--====================================================================================
+    // VERSIONE: 1.5.0 (20/08/26)
+    // AUTORI: Mar. Liam Caruso, sviluppato successivamente dal S.Ten. Stefano Saraceni
+    // DESCRIZIONE: Tool generatore rapporti GDF
+    // Changelog: Aggiunto Log-In
+    // 1.4.2 Aggiornata Gerarchia
+    // 1.4.1 (17/08/26) Aggiunta modifica personale, sistemate attività repartuali
+    // ====================================================================================--> 
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Servizio GDF - FiveM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gdf: {
+                            dark: '#1e293b',
+                            yellow: '#eab308',
+                            light: '#f8fafc',
+                            red: '#ef4444'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .event-card { animation: fadeIn 0.3s ease-in-out; transition: all 0.2s ease; }
+        .event-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .event-card.dragging { opacity: 0.4; }
+        .drag-handle { cursor: grab; }
+        .drag-handle:active { cursor: grabbing; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased h-screen flex flex-col overflow-hidden">
+
+    <!-- ============================================================
+         SCHERMATA DI LOGIN
+         Prima ed unica schermata visibile all'apertura del sito finché
+         l'utente non si autentica correttamente (vedi verificaCredenziali()
+         nello <script> in fondo al file). La pagina principale
+         (#app-container) resta nascosta fino al login riuscito.
+    =============================================================== -->
+    <div id="login-screen" class="fixed inset-0 z-[100] bg-slate-900 flex items-center justify-center p-4">
+        <div class="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top,_#eab30833,_transparent_60%)] pointer-events-none"></div>
+        <div class="relative w-full max-w-sm bg-gdf-dark border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+            <div class="bg-slate-800 border-b border-slate-700 p-5 flex flex-col items-center gap-2">
+                <div class="w-14 h-14 rounded overflow-hidden shadow-md border border-yellow-500 bg-slate-900 flex items-center justify-center shrink-0 p-1">
+                    <img src="https://www.gdf.gov.it/registry-images/@@images/site_logo/logo.5d0dc828.png" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22><rect width=%2240%22 height=%2240%22 fill=%22%231e293b%22/><text x=%2220%22 y=%2225%22 fill=%22%23eab308%22 font-size=%2214%22 font-weight=%22bold%22 text-anchor=%22middle%22>GDF</text></svg>'" alt="Logo" class="w-full h-full object-contain">
+                </div>
+                <h1 class="text-white font-bold uppercase tracking-wide text-sm text-center">Sistema Operativo Integrato</h1>
+                <p class="text-slate-400 text-xs">Accesso riservato agli operatori</p>
+            </div>
+                        <!-- 2. DASHBOARD / INTERFACCIA PRINCIPALE (Visibile dopo il login) -->
+            <div id="app-dashboard" class="flex-1 flex flex-col overflow-hidden">
+                
+                <!-- HEADER / NAVBAR -->
+                <header class="..."> ... </header>
+
+                <!-- CONTENUTO PRINCIPALE -->
+                <main class="flex-1 overflow-y-auto p-6 space-y-6">
+
+                </main>
+            </div>
+            <form id="login-form" onsubmit="handleLogin(event)" class="p-5 space-y-3" autocomplete="off">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Amministrazione <span class="text-gdf-red">*</span></label>
+                    <select id="login-amministrazione" required class="w-full bg-slate-700 text-white rounded px-3 py-2 text-sm outline-none border border-slate-600 focus:border-gdf-yellow transition-colors">
+                        <option value="" disabled selected>-- Seleziona Amministrazione --</option>
+                        <option value="Polizia di Stato">Polizia di Stato</option>
+                        <option value="Arma dei Carabinieri">Arma dei Carabinieri</option>
+                        <option value="Guardia di Finanza">Guardia di Finanza</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Nome <span class="text-gdf-red">*</span></label>
+                    <input type="text" id="login-nome" required autocomplete="off" class="w-full bg-slate-700 text-white rounded px-3 py-2 text-sm outline-none border border-slate-600 focus:border-gdf-yellow transition-colors" placeholder="Es. Mario">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Cognome <span class="text-gdf-red">*</span></label>
+                    <input type="text" id="login-cognome" required autocomplete="off" class="w-full bg-slate-700 text-white rounded px-3 py-2 text-sm outline-none border border-slate-600 focus:border-gdf-yellow transition-colors" placeholder="Es. Rossi">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Password <span class="text-gdf-red">*</span></label>
+                    <input type="password" id="login-password" required autocomplete="off" class="w-full bg-slate-700 text-white rounded px-3 py-2 text-sm outline-none border border-slate-600 focus:border-gdf-yellow transition-colors" placeholder="••••••••">
+                </div>
+
+                <div id="login-error" class="hidden text-sm text-red-400 bg-red-950/40 border border-red-800 rounded px-3 py-2 items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span id="login-error-text">Credenziali non valide.</span>
+                </div>
+
+                <button type="submit" id="login-submit-btn" class="w-full bg-gdf-yellow hover:bg-yellow-400 text-slate-900 font-bold py-2.5 rounded text-sm transition-all hover:scale-[1.02] flex items-center justify-center gap-2 mt-2">
+                    <i class="fa-solid fa-right-to-bracket"></i> ACCEDI
+                </button>
+
+                <p class="text-[11px] text-slate-500 text-center pt-1 leading-snug">
+                    <i class="fa-solid fa-shield-halved mr-1"></i>Accesso simulato lato client: non costituisce un'autenticazione realmente sicura.
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <div id="app-container" class="hidden flex-col h-full w-full overflow-hidden">
+
+    <header class="bg-gdf-dark text-white shadow-lg z-40 shrink-0">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded overflow-hidden shadow-md border border-yellow-500 bg-slate-900 flex items-center justify-center shrink-0 p-1">
+                    <img src="https://www.gdf.gov.it/registry-images/@@images/site_logo/logo.5d0dc828.png" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22><rect width=%2240%22 height=%2240%22 fill=%22%231e293b%22/><text x=%2220%22 y=%2225%22 fill=%22%23eab308%22 font-size=%2214%22 font-weight=%22bold%22 text-anchor=%22middle%22>GDF</text></svg>'" alt="Logo GDF" class="w-full h-full object-contain">
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold uppercase tracking-wide">Guardia di Finanza</h1>
+                    <p class="text-xs text-slate-300">Sistema Operativo Integrato</p>
+                </div>
+            </div>
+
+            <!-- Nav Tabs -->
+            <div class="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
+                <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="px-4 py-1.5 rounded-md text-sm font-semibold bg-gdf-yellow text-slate-900 transition-all shadow">
+                    <i class="fa-solid fa-file-pen mr-1"></i> Dashboard
+                </button>
+                <button onclick="switchTab('registro')" id="tab-btn-registro" class="px-4 py-1.5 rounded-md text-sm font-semibold text-slate-300 hover:text-white transition-all">
+                    <i class="fa-solid fa-box-archive mr-1"></i> Registro (<span id="saved-count">0</span>)
+                </button>
+                <button onclick="switchTab('impostazioni')" id="tab-btn-impostazioni" class="px-4 py-1.5 rounded-md text-sm font-semibold text-slate-300 hover:text-white transition-all">
+                    <i class="fa-solid fa-gear mr-1"></i> Impostazioni
+                </button>
+            </div>
+            
+            <!-- Dati Operatore e Turno -->
+            <div class="flex flex-wrap items-center gap-2 bg-slate-800 p-2 rounded-lg border border-slate-700">
+                <select id="user-grado" class="bg-slate-700 text-white rounded px-2 py-1 text-sm outline-none border border-slate-600 focus:border-gdf-yellow transition-colors" onchange="salvaInfoOperatore()">
+                </select>
+                <input type="text" id="user-nome" placeholder="Nome Cognome" value="" class="bg-slate-700 text-white rounded px-2 py-1 text-sm outline-none border border-slate-600 focus:border-gdf-yellow w-36 transition-colors" oninput="salvaInfoOperatore()">
+                <div class="flex items-center gap-1 border-l border-slate-600 pl-2 ml-1">
+                    <span class="text-xs text-slate-400">IN:</span>
+                    <input type="time" id="ora-inizio" value="" class="bg-slate-700 text-white rounded px-1 py-1 text-sm outline-none border border-slate-600 focus:border-gdf-yellow transition-colors" oninput="salvaInfoOperatore()">
+                </div>
+                <div class="flex items-center gap-1 border-l border-slate-600 pl-2 ml-1">
+                    <span class="text-xs text-slate-400">OUT:</span>
+                    <input type="time" id="ora-fine" value="" class="bg-slate-700 text-white rounded px-1 py-1 text-sm outline-none border border-slate-600 focus:border-gdf-yellow transition-colors" oninput="salvaInfoOperatore()">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 flex-grow flex flex-col w-full overflow-hidden relative">
+        
+        <div id="tab-dashboard" class="flex flex-col lg:flex-row gap-6 h-full overflow-hidden">
+            <div class="w-full lg:w-3/5 flex flex-col h-full bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-50 p-3 border-b border-slate-200 flex flex-wrap gap-2 shrink-0">
+                    <span class="text-sm font-semibold text-slate-600 flex items-center mr-2">Aggiungi Evento:</span>
+                    <button onclick="addEvent('pattuglia')" class="bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-car-side mr-1"></i> Pattuglia</button>
+                    <button onclick="addEvent('scioglimento')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-flag-checkered mr-1"></i> Fine Servizio Pattuglia</button>
+                    <button onclick="addEvent('pausa')" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-pause mr-1"></i> Interruzione / Ripresa</button>
+                    <button onclick="addEvent('rapina')" class="bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-gun mr-1"></i> Rapina</button>
+                    <button onclick="addEvent('arresto')" class="bg-rose-100 hover:bg-rose-200 text-rose-800 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-user-lock mr-1"></i> Arresto</button>
+                    <button onclick="addEvent('controllo')" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-magnifying-glass mr-1"></i> Controllo</button>
+                    <button onclick="addEvent('fermo')" class="bg-amber-100 hover:bg-amber-200 text-amber-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-handcuffs mr-1"></i> Fermo & CdS</button>
+                    <button onclick="addEvent('custom')" class="bg-orange-100 hover:bg-orange-200 text-orange-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-pen-to-square mr-1"></i> Personalizzato</button>
+                    <button onclick="addEvent('desk')" class="bg-purple-100 hover:bg-purple-200 text-purple-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-desktop mr-1"></i> Desk</button>
+                    <button onclick="addEvent('sparatoria')" class="bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-crosshairs mr-1"></i> Sparatoria</button>
+                    <button onclick="addEvent('inseguimento')" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-car-burst mr-1"></i> Inseguimento</button>
+                    <button onclick="addEvent('briefing')" class="bg-cyan-100 hover:bg-cyan-200 text-cyan-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-users mr-1"></i> Briefing</button>
+                    <button onclick="addEvent('repartuale')" class="bg-teal-100 hover:bg-teal-200 text-teal-700 px-3 py-1.5 rounded text-sm font-medium transition-all hover:scale-105"><i class="fa-solid fa-sitemap mr-1"></i> Attività Repartuali</button>
+                </div>
+
+                <div id="timeline-container" class="p-4 flex-grow overflow-y-auto space-y-4 bg-slate-50">
+                    <div class="text-center text-slate-400 mt-16" id="empty-state">
+                        <i class="fa-solid fa-timeline text-4xl mb-3"></i>
+                        <p>La tua timeline è vuota.<br>Usa i pulsanti in alto per aggiungere attività.<br><span class="text-xs text-slate-400 mt-1 block">Trascina l'icona in alto a sinistra per riordinare i blocchi!</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full lg:w-2/5 flex flex-col h-full bg-gdf-dark rounded-xl shadow-xl border border-slate-700 overflow-hidden">
+                <div class="bg-slate-800 px-4 py-3 flex justify-between items-center border-b border-slate-700 shrink-0">
+                    <h2 class="text-white font-semibold flex items-center gap-2 text-sm">
+                        <i class="fa-brands fa-discord text-[#5865F2]"></i> Anteprima Rapporto
+                    </h2>
+                    <div class="flex gap-2">
+                        <button onclick="salvaRapportoRegistro()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-1.5 px-3 rounded text-sm transition-all hover:scale-105 flex items-center gap-1 shadow">
+                            <i class="fa-solid fa-floppy-disk"></i> Salva
+                        </button>
+                        <button onclick="copiaRapporto()" class="bg-gdf-yellow hover:bg-yellow-400 text-slate-900 font-bold py-1.5 px-3 rounded text-sm transition-all hover:scale-105 flex items-center gap-1 shadow">
+                            <i class="fa-regular fa-copy"></i> Copia
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="p-4 flex-grow overflow-y-auto bg-slate-900">
+                    <pre id="previewOutput" class="text-slate-300 text-sm whitespace-pre-wrap font-mono leading-relaxed"></pre>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-registro" class="hidden flex-col h-full overflow-hidden bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-box-archive text-gdf-yellow"></i> Archivio Rapporti di Servizio
+            </h2>
+            <div id="registro-list" class="flex-grow overflow-y-auto space-y-4">
+                <div class="text-center text-slate-400 mt-20" id="registro-empty">
+                    <i class="fa-solid fa-folder-open text-4xl mb-3"></i>
+                    <p>Nessun rapporto salvato in questa sessione.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-impostazioni" class="hidden flex-col h-full overflow-hidden bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-6 overflow-y-auto">
+            <div>
+                <h2 class="text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
+                    <i class="fa-solid fa-gear text-gdf-yellow"></i> Pannello Impostazioni
+                </h2>
+                <p class="text-sm text-slate-500">Personalizza i gradi, le unità operative, il personale e i codici legali (CdS e CP). Le modifiche vengono salvate automaticamente.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 shadow-sm md:col-span-2 lg:col-span-3">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-semibold text-slate-700 text-sm flex items-center"><i class="fa-solid fa-users-gear mr-2 text-gdf-yellow"></i> Gestione Avanzata Personale Operativo</h3>
+                        <span class="text-xs text-slate-500">Salvataggio automatico con conferma</span>
+                    </div>
+                    
+                    <div class="flex text-xs font-semibold text-slate-500 mb-2 px-2">
+                        <div class="w-1/4">Grado</div>
+                        <div class="w-2/4">Nome e Cognome</div>
+                        <div class="w-1/4 pl-1">Matricola / ID</div>
+                        <div class="w-[60px] text-center">Azioni</div>
+                    </div>
+                    
+                    <div id="settings-personale-container" class="space-y-2 max-h-80 overflow-y-auto pr-2 pb-2">
+                        <!-- Le righe del personale verranno iniettate qui dinamicamente -->
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 shadow-sm">
+                    <h3 class="font-semibold text-slate-700 mb-2 text-sm"><i class="fa-solid fa-user-shield mr-1"></i> Gestione Gradi</h3>
+                    <textarea id="settings-gradi" rows="8" class="w-full border border-slate-300 rounded p-2 text-xs font-mono outline-none focus:border-gdf-yellow" oninput="salvaImpostazioniGradi()"></textarea>
+                    <button onclick="salvaImpostazioniGradi()" class="mt-2 bg-slate-800 hover:bg-slate-700 text-white text-xs px-3 py-1.5 rounded font-medium transition-colors">Salva Gradi</button>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 shadow-sm">
+                    <h3 class="font-semibold text-slate-700 mb-2 text-sm"><i class="fa-solid fa-car mr-1"></i> Gestione Pattuglie</h3>
+                    <textarea id="settings-pattuglie" rows="8" class="w-full border border-slate-300 rounded p-2 text-xs font-mono outline-none focus:border-gdf-yellow" oninput="salvaImpostazioniPattuglie()"></textarea>
+                    <button onclick="salvaImpostazioniPattuglie()" class="mt-2 bg-slate-800 hover:bg-slate-700 text-white text-xs px-3 py-1.5 rounded font-medium transition-colors">Salva Pattuglie</button>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 shadow-sm">
+                    <h3 class="font-semibold text-slate-700 mb-2 text-sm"><i class="fa-solid fa-car-burst mr-1"></i> Articoli Codice della Strada (CdS)</h3>
+                    <textarea id="settings-cds" rows="8" class="w-full border border-slate-300 rounded p-2 text-xs font-mono outline-none focus:border-gdf-yellow" oninput="salvaImpostazioniCds()"></textarea>
+                    <button onclick="salvaImpostazioniCds()" class="mt-2 bg-slate-800 hover:bg-slate-700 text-white text-xs px-3 py-1.5 rounded font-medium transition-colors">Salva CdS</button>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 shadow-sm">
+                    <h3 class="font-semibold text-slate-700 mb-2 text-sm"><i class="fa-solid scale-balanced mr-1"></i> Articoli Codice Penale (CP)</h3>
+                    <textarea id="settings-cp" rows="8" class="w-full border border-slate-300 rounded p-2 text-xs font-mono outline-none focus:border-gdf-yellow" oninput="salvaImpostazioniCp()"></textarea>
+                    <button onclick="salvaImpostazioniCp()" class="mt-2 bg-slate-800 hover:bg-slate-700 text-white text-xs px-3 py-1.5 rounded font-medium transition-colors">Salva CP</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Schermo Intero per Selezione Legale (CdS / CP) -->
+    <div id="legal-modal" class="fixed inset-0 bg-slate-900/80 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden border border-slate-300 transform transition-all">
+            <div class="bg-gdf-dark text-white px-6 py-4 flex justify-between items-center border-b border-slate-700">
+                <h3 id="modal-title" class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-scale-balanced text-gdf-yellow"></i> Seleziona Articoli
+                </h3>
+                <button onclick="closeLegalModal()" class="text-slate-400 hover:text-white text-xl px-2 py-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
+                <i class="fa-solid fa-magnifying-glass text-slate-400"></i>
+                <input type="text" id="modal-search" placeholder="Cerca articolo o reato..." class="w-full bg-white border border-slate-300 rounded px-3 py-2 text-sm outline-none focus:border-gdf-yellow" oninput="filterModalList()">
+            </div>
+
+            <div id="modal-list-container" class="p-6 flex-grow overflow-y-auto space-y-3 bg-white">
+            </div>
+
+            <div class="bg-slate-100 px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+                <button onclick="closeLegalModal()" class="bg-slate-300 hover:bg-slate-400 text-slate-700 font-semibold px-4 py-2 rounded-lg text-sm transition-colors">Annulla</button>
+                <button onclick="confirmLegalSelection()" class="bg-gdf-yellow hover:bg-yellow-400 text-slate-900 font-bold px-6 py-2 rounded-lg text-sm transition-colors shadow">Conferma Selezione</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Selezione Multipla Operatori -->
+    <div id="personale-modal" class="fixed inset-0 bg-slate-900/80 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl h-[75vh] flex flex-col overflow-hidden border border-slate-300 transform transition-all">
+            <div class="bg-gdf-dark text-white px-6 py-4 flex justify-between items-center border-b border-slate-700">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-users text-gdf-yellow"></i> Seleziona Operatori da Aggiungere
+                </h3>
+                <button onclick="closePersonaleModal()" class="text-slate-400 hover:text-white text-xl px-2 py-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
+                <i class="fa-solid fa-magnifying-glass text-slate-400"></i>
+                <input type="text" id="personale-search" placeholder="Cerca operatore per nome o grado..." class="w-full bg-white border border-slate-300 rounded px-3 py-2 text-sm outline-none focus:border-gdf-yellow" oninput="filterPersonaleList()">
+            </div>
+
+            <div id="personale-list-container" class="p-6 flex-grow overflow-y-auto space-y-3 bg-white">
+            </div>
+
+            <div class="bg-slate-100 px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+                <button onclick="closePersonaleModal()" class="bg-slate-300 hover:bg-slate-400 text-slate-700 font-semibold px-4 py-2 rounded-lg text-sm transition-colors">Annulla</button>
+                <button onclick="confirmPersonaleSelection()" class="bg-gdf-yellow hover:bg-yellow-400 text-slate-900 font-bold px-6 py-2 rounded-lg text-sm transition-colors shadow">Aggiungi Selezionati</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Conferma Personalizzato (Sostituisce alert/confirm nativi) -->
+    <div id="custom-confirm-modal" class="fixed inset-0 bg-slate-900/80 z-[60] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden border border-slate-300 transform transition-all scale-95 origin-center">
+            <div class="bg-gdf-dark text-white px-6 py-4 flex justify-between items-center border-b border-slate-700">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-circle-question text-gdf-yellow"></i> Richiesta di Conferma
+                </h3>
+            </div>
+            <div class="p-6 bg-slate-50 flex items-start gap-4">
+                <i class="fa-solid fa-triangle-exclamation text-3xl text-amber-500 mt-1"></i>
+                <p id="confirm-modal-msg" class="text-slate-700 text-sm font-medium leading-relaxed"></p>
+            </div>
+            <div class="bg-slate-100 px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+                <button onclick="closeConfirmModal()" class="bg-slate-300 hover:bg-slate-400 text-slate-700 font-semibold px-4 py-2 rounded-lg text-sm transition-colors">Annulla</button>
+                <button id="confirm-modal-btn" class="bg-gdf-yellow hover:bg-yellow-400 text-slate-900 font-bold px-6 py-2 rounded-lg text-sm transition-colors shadow">Conferma Operazione</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifica Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-green-500 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 opacity-0 transition-opacity duration-300 pointer-events-none z-[70]">
+        <i class="fa-solid fa-circle-check"></i>
+        <span id="toast-msg">Operazione completata con successo!</span>
+    </div>
+
+    <!-- (I template rimangono invariati ma sono essenziali per il funzionamento) -->
+    <template id="tpl-pattuglia">
+        <div class="event-card event-block bg-white border-l-4 border-l-blue-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="pattuglia">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-blue-700 font-semibold"><i class="fa-solid fa-car-side"></i> Nuova Pattuglia / Unità</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Sigla Pattuglia</label>
+                    <select class="e-pattuglia w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500" onchange="onPattugliaChange(this)">
+                    </select>
+                </div>
+                <div class="unit-num-container" style="display:none;">
+                    <label class="block text-xs text-slate-500 mb-1">Numero Unità (01+)</label>
+                    <input type="text" class="e-numunita w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500" placeholder="Es. 01" value="01" oninput="updatePreview()">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs text-slate-500 mb-1">Formula d'ingresso</label>
+                    <select class="e-frase w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500" onchange="updatePreview()">
+                        <option value="prendo">Prendo posto su...</option>
+                        <option value="formo">Formo...</option>
+                        <option value="costituisco">Costituisco l'equipaggio...</option>
+                    </select>
+                </div>
+                <div class="md:col-span-3 bg-slate-50 p-3 rounded border border-slate-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="text-xs font-semibold text-slate-600">Colleghi in Pattuglia</label>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="openPersonaleModal(this)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-2.5 py-1 rounded transition-colors"><i class="fa-solid fa-users mr-1"></i> Seleziona Multipli</button>
+                            <button type="button" onclick="addCollegaRow(this)" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 py-1 rounded transition-colors"><i class="fa-solid fa-plus mr-1"></i> Aggiungi Singolo</button>
+                        </div>
+                    </div>
+                    <div class="colleghi-list space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-scioglimento">
+        <div class="event-card event-block bg-white border-l-4 border-l-slate-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="scioglimento">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-slate-700 font-semibold"><i class="fa-solid fa-flag-checkered"></i> Fine Servizio Pattuglia</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-slate-500" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Sigla Pattuglia</label>
+                    <select class="e-pattuglia-nome w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-slate-500" onchange="updatePreview()">
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Motivo Scioglimento</label>
+                    <select class="e-motivo w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-slate-500" onchange="updatePreview()">
+                        <option value="rientro per scioglimento">rientro per scioglimento</option>
+                        <option value="rientro per operatore smontante">rientro per operatore smontante</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-pausa">
+        <div class="event-card event-block bg-white border-l-4 border-l-yellow-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="pausa">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-yellow-700 font-semibold"><i class="fa-solid fa-pause"></i> Interruzione / Ripresa Servizio</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-yellow-500" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Azione</label>
+                    <select class="e-azione w-full border border-slate-300 rounded px-2 py-1 text-sm bg-white focus:outline-none focus:border-yellow-500" onchange="updatePreview()">
+                        <option value="interrompe il servizio">Interrompe il servizio (Pausa / Uscita temporanea)</option>
+                        <option value="riprende il servizio">Riprende il servizio</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-rapina">
+        <div class="event-card event-block bg-white border-l-4 border-l-red-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="rapina">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-red-600 font-semibold"><i class="fa-solid fa-gun"></i> Intervento Rapina</div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" oninput="updatePreview()">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs text-slate-500 mb-1">Nota Iniziale</label>
+                    <input type="text" class="e-intro w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" value="Arriva la segnalazione di una rapina presso il civico X, convergiamo, siamo gli unici a svolgere la rapina." oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">N. Criminali</label>
+                    <input type="number" class="e-crim w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" value="1" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">N. Ostaggi</label>
+                    <input type="number" class="e-ost w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" value="0" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Esito</label>
+                    <select class="e-esito w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" onchange="updatePreview()">
+                        <option value="Positivo">Positivo</option>
+                        <option value="Negativo">Negativo</option>
+                    </select>
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs text-slate-500 mb-1">Contrattazione</label>
+                    <input type="text" class="e-contr w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" placeholder="Es. Richiedono via di fuga." oninput="updatePreview()">
+                </div>
+                <div class="md:col-span-4">
+                    <label class="block text-xs text-slate-500 mb-1">Nota Finale Rapina</label>
+                    <input type="text" class="e-notafinale w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" placeholder="Eventuali dettagli aggiuntivi..." oninput="updatePreview()">
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-arresto">
+        <div class="event-card event-block bg-white border-l-4 border-l-rose-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="arresto">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-rose-700 font-semibold"><i class="fa-solid fa-user-lock"></i> Procedura d'Arresto & Codice Penale (CP)</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-rose-500" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Soggetto / Generalità</label>
+                    <input type="text" class="e-soggetto w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-rose-500" placeholder="Nome del soggetto" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Seleziona Reati CP</label>
+                    <button type="button" onclick="openLegalModal(this, 'cp')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs px-3 py-2 rounded transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-list-check"></i> Scegli Reati CP
+                    </button>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs text-slate-500 mb-1">Capi d'Accusa / Reati ascritti</label>
+                    <textarea class="e-reati w-full border border-slate-300 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-rose-500" rows="2" placeholder="I reati selezionati appariranno qui..." oninput="updatePreview()"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Note e Esito Arresto</label>
+                    <input type="text" class="e-esito w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-rose-500" value="Soggetto tradotto presso la camera di sicurezza" oninput="updatePreview()">
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-controllo">
+        <div class="event-card event-block bg-white border-l-4 border-l-emerald-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="controllo">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-emerald-600 font-semibold"><i class="fa-solid fa-magnifying-glass"></i> Attività / Controllo</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-emerald-500" oninput="updatePreview()">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs text-slate-500 mb-1">Tipo Intervento</label>
+                    <input type="text" class="e-tipo w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-emerald-500" value="Attività di Controllo Generica" oninput="updatePreview()">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs text-slate-500 mb-1">Descrizione Attività</label>
+                    <input type="text" class="e-desc w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-emerald-500" placeholder="Es. Controllo a seguito di una chiamata" oninput="updatePreview()">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs text-slate-500 mb-1">Esito</label>
+                    <input type="text" class="e-esito w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-emerald-500" value="Negativo" oninput="updatePreview()">
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-fermo">
+        <div class="event-card event-block bg-white border-l-4 border-l-amber-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="fermo">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-amber-600 font-semibold"><i class="fa-solid fa-handcuffs"></i> Fermo Stradale & Sanzioni Codice della Strada (CdS)</div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-amber-500" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Veicolo</label>
+                    <input type="text" class="e-veicolo w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-amber-500" placeholder="Es. Sultan nero" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Targa</label>
+                    <input type="text" class="e-targa w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-amber-500 uppercase" placeholder="Es. AB123CD" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Seleziona Articoli CdS</label>
+                    <button type="button" onclick="openLegalModal(this, 'cds')" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs px-3 py-2 rounded transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-list-check"></i> Scegli Sanzioni CdS
+                    </button>
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs text-slate-500 mb-1">Elenco Sanzioni Applicate</label>
+                    <textarea class="e-sanzioni w-full border border-slate-300 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-amber-500" rows="2" placeholder="Le infrazioni selezionate appariranno qui..." oninput="updatePreview()"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Esito</label>
+                    <input type="text" class="e-esito w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-amber-500" value="Positivo" oninput="updatePreview()">
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-custom">
+        <div class="event-card event-block bg-white border-l-4 border-l-orange-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="custom">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-orange-600 font-semibold"><i class="fa-solid fa-pen-to-square"></i> Evento Personalizzato</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-orange-500" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Aggiungi Operatori</label>
+                    <button type="button" onclick="openPersonaleModal(this, true)" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium text-xs px-3 py-2 rounded transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-users"></i> Scegli Operatori
+                    </button>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Titolo / Sezione (Opzionale)</label>
+                    <input type="text" class="e-sezione w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-orange-500" placeholder="Es. ARTIGLIO 21" oninput="updatePreview()">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs text-slate-500 mb-1">Testo dell'evento / Operatori</label>
+                    <textarea class="e-testo w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-orange-500" rows="2" placeholder="Inserisci i dettagli..." oninput="updatePreview()"></textarea>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-desk">
+        <div class="event-card event-block bg-white border-l-4 border-l-purple-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="desk">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-2 mb-3 ml-6 text-purple-600 font-semibold"><i class="fa-solid fa-desktop"></i> Attività Desk</div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-purple-500" oninput="updatePreview()">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs text-slate-500 mb-1">Descrizione</label>
+                    <input type="text" class="e-desc w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-purple-500" placeholder="Es. Riscossa IVA e pratiche" oninput="updatePreview()">
+                </div>
+            </div>
+        </div>
+    </template>
+<!-- Template Sparatoria -->
+    <template id="tpl-sparatoria">
+        <div class="event-card event-block bg-white border-l-4 border-l-red-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="sparatoria">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+
+            <div class="flex items-center gap-2 mb-3 ml-6 text-red-700 font-semibold">
+                <i class="fa-solid fa-crosshairs"></i> Sparatoria
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" oninput="updatePreview()">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Luogo</label>
+                    <input type="text" class="e-luogo w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" placeholder="Luogo della sparatoria" oninput="updatePreview()">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Soggetti coinvolti</label>
+                    <input type="text" class="e-soggetto w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" placeholder="Nomi / generalità" oninput="updatePreview()">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs text-slate-500 mb-1">Descrizione dell'evento</label>
+                    <textarea class="e-descrizione w-full border border-slate-300 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-red-500" rows="2" placeholder="Descrivere brevemente la dinamica della sparatoria..." oninput="updatePreview()"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Esito / Note</label>
+                    <input type="text" class="e-esito w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-red-500" placeholder="Esito dell'intervento" oninput="updatePreview()">
+                </div>
+            </div>
+        </div>
+    </template>
+
+        <!-- Template Inseguimento -->
+    <template id="tpl-inseguimento">
+        <div class="event-card event-block bg-white border-l-4 border-l-indigo-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="inseguimento">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+
+            <div class="flex items-center gap-2 mb-3 ml-6 text-indigo-700 font-semibold">
+                <i class="fa-solid fa-car-burst"></i> Inseguimento
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-indigo-500" oninput="updatePreview()">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Veicolo / Targa</label>
+                    <input type="text" class="e-veicolo w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-indigo-500" placeholder="Modello / targa" oninput="updatePreview()">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Soggetto</label>
+                    <input type="text" class="e-soggetto w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-indigo-500" placeholder="Nome del soggetto" oninput="updatePreview()">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs text-slate-500 mb-1">Percorso / Dinamica</label>
+                    <textarea class="e-dinamica w-full border border-slate-300 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-indigo-500" rows="2" placeholder="Descrivere brevemente il percorso e la dinamica dell'inseguimento..." oninput="updatePreview()"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Esito / Note</label>
+                    <input type="text" class="e-esito w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-indigo-500" placeholder="Fuga / fermato / arrestato..." oninput="updatePreview()">
+                </div>
+            </div>
+        </div>
+    </template>
+        <!-- Template Briefing -->
+    <template id="tpl-briefing">
+        <div class="event-card event-block bg-white border-l-4 border-l-cyan-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="briefing">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+
+            <div class="flex items-center gap-2 mb-3 ml-6 text-cyan-700 font-semibold">
+                <i class="fa-solid fa-users"></i> Briefing Operativo
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-cyan-500" oninput="updatePreview()">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Luogo</label>
+                    <input type="text" class="e-luogo w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-cyan-500" placeholder="Luogo del briefing" oninput="updatePreview()">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Partecipanti</label>
+                    <input type="text" class="e-partecipanti w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-cyan-500" placeholder="Personale partecipante" oninput="updatePreview()">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs text-slate-500 mb-1">Argomento / Ordini impartiti</label>
+                    <textarea class="e-descrizione w-full border border-slate-300 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-cyan-500" rows="2" placeholder="Descrivere l'argomento del briefing e gli eventuali ordini impartiti..." oninput="updatePreview()"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Note</label>
+                    <input type="text" class="e-note w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-cyan-500" placeholder="Eventuali note" oninput="updatePreview()">
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- Template Attività Repartuali -->
+    <template id="tpl-repartuale">
+        <div class="event-card event-block bg-white border-l-4 border-l-teal-500 border border-slate-200 rounded-lg p-4 relative shadow-sm" data-type="repartuale">
+            <div class="absolute top-2 left-2 text-slate-400 drag-handle" draggable="true" ondragstart="onDragStart(event)" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragend="onDragEnd(event)"><i class="fa-solid fa-grip-vertical"></i></div>
+            <button onclick="removeEvent(this)" class="absolute top-2 right-2 text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash"></i></button>
+
+            <div class="flex items-center gap-2 mb-3 ml-6 text-teal-700 font-semibold">
+                <i class="fa-solid fa-sitemap"></i> Attività Repartuali
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Orario</label>
+                    <input type="time" class="e-time w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-teal-500" oninput="updatePreview()">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Reparto</label>
+                    <select class="e-reparto w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-teal-500" onchange="onRepartoChange(this)">
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Attività</label>
+                    <select class="e-attivita w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-teal-500" onchange="updatePreview()">
+                    </select>
+                </div>
+
+                <div class="esercente-container" style="display: none;">
+                    <label class="block text-xs text-slate-500 mb-1">Esercente Commerciale</label>
+                    <select class="e-esercente w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-teal-500" onchange="updatePreview()">
+                    </select>
+                </div>
+
+                <div class="md:col-span-4">
+                    <label class="block text-xs text-slate-500 mb-1">Descrizione</label>
+                    <textarea class="e-descrizione w-full border border-slate-300 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-teal-500" rows="2" placeholder="Descrivere l'attività repartuale svolta..." oninput="updatePreview()"></textarea>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        // ============================================================
+        // REGISTRO CREDENZIALI GIOCATORI
+        // ============================================================
+        // AGGIUNGI QUI GLI ACCOUNT DA CONSEGNARE AI GIOCATORI.
+        // Ogni oggetto rappresenta una credenziale valida per il login.
+        // Copia il blocco di esempio e modifica i valori.
+        // NOTA: essendo un sistema HTML lato client, queste credenziali
+        // non sono adatte a un'autenticazione realmente sicura.
+        // ============================================================
+        const registroCredenziali = [
+            {
+                amministrazione: "Guardia di Finanza",
+                nome: "Mario",
+                cognome: "Rossi",
+                password: "GDF123",
+                grado: "Maresciallo"
+            },
+            {
+                amministrazione: "Arma dei Carabinieri",
+                nome: "Luca",
+                cognome: "Bianchi",
+                password: "CC456",
+                grado: "Appuntato"
+            },
+            {
+                amministrazione: "Guardia di Finanza",
+                nome: "Stefano",
+                cognome: "Saraceni",
+                password: "GDF123",
+                grado: "Sottotenente"
+            },
+            {
+                amministrazione: "Guardia di Finanza",
+                nome: "Matteo",
+                cognome: "Salvini",
+                password: "GDF123",
+                grado: "Maresciallo Ordinario"
+            },
+            {
+                amministrazione: "Guardia di Finanza",
+                nome: "Liam",
+                cognome: "Caruso",
+                password: "GDF123",
+                grado: "Maresciallo"
+            }
+
+            // ESEMPIO POLIZIA DI STATO:
+            // ,{
+            //     amministrazione: "Polizia di Stato",
+            //     nome: "Giulia",
+            //     cognome: "Verdi",
+            //     password: "PS789",
+            //     grado: "Agente"
+            // }
+        ];
+
+        // Verifica delle credenziali inserite nella schermata di accesso.
+        function verificaCredenziali(amministrazione, nome, cognome, password) {
+            const normalizza = valore => String(valore || '').trim().toLowerCase();
+
+            return registroCredenziali.find(utente =>
+                normalizza(utente.amministrazione) === normalizza(amministrazione) &&
+                normalizza(utente.nome) === normalizza(nome) &&
+                normalizza(utente.cognome) === normalizza(cognome) &&
+                String(utente.password) === String(password || '')
+            );
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+
+            const amministrazione = document.getElementById('login-amministrazione').value;
+            const nome = document.getElementById('login-nome').value;
+            const cognome = document.getElementById('login-cognome').value;
+            const password = document.getElementById('login-password').value;
+            const errorBox = document.getElementById('login-error');
+            const errorText = document.getElementById('login-error-text');
+            const utente = verificaCredenziali(amministrazione, nome, cognome, password);
+
+            if (!utente) {
+                errorText.textContent = 'Credenziali non valide. Controlla Amministrazione, Nome, Cognome e Password.';
+                errorBox.classList.remove('hidden');
+                errorBox.classList.add('flex');
+                return;
+            }
+
+            errorBox.classList.add('hidden');
+            errorBox.classList.remove('flex');
+
+            // Salva solo i dati dell'operatore attualmente autenticato
+            // per usarli nella compilazione dei rapporti.
+            localStorage.setItem('gdf_login_amministrazione', utente.amministrazione);
+            localStorage.setItem('gdf_login_nome', utente.nome);
+            localStorage.setItem('gdf_login_cognome', utente.cognome);
+            localStorage.setItem('gdf_login_grado', utente.grado || '');
+
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-container').classList.remove('hidden');
+            document.getElementById('app-container').classList.add('flex');
+
+            // Precompila i dati operatore, se i relativi campi esistono.
+            const gradoEl = document.getElementById('user-grado');
+            const nomeEl = document.getElementById('user-nome');
+            if (gradoEl && utente.grado) gradoEl.value = utente.grado;
+            if (nomeEl) nomeEl.value = `${utente.nome} ${utente.cognome}`;
+
+            if (typeof updatePreview === 'function') updatePreview();
+        }
+
+        // Load data from localStorage or fallback to defaults
+        let storedGradi = localStorage.getItem('gdf_gradi');
+        let defaultGradi = storedGradi ? JSON.parse(storedGradi) : [
+            "Gen. C.A.", "Gen. Div.", "Gen. B.", 
+            "Col.", "Ten. Col.", "Magg.", "Cap.", "Ten.", "S.Ten.", "All. Uff.",
+            "Lgt. Cs.", "Lgt.", "Mar. A.", "Mar. Ca.", "Mar. Ord.", "Mar.", "All. Mar.",
+            "Brig. Ca. Qs.", "Brig. Ca.", "Brig.", "V.Brig.",
+            "App. Sc. Qs.", "App. Sc.", "App.", 
+            "Fin. Sc.", "Fin.", "All. Fin."
+        ];
+
+        let storedPattuglie = localStorage.getItem('gdf_pattuglie');
+        let defaultPattuglie = storedPattuglie ? JSON.parse(storedPattuglie) : [
+            "C.O. 117", "Artiglio 21", "Artiglio 23", "Artiglio 25", "Artiglio 27", "Artiglio 29",
+            "Artiglio 31", "Artiglio 33", "Artiglio 35", "Artiglio 15", "Volpe 413", "Volpe 401",
+            "ATPI", "P.E.F", "A.D.M", "Unità Cinofila", "Desk GdF"
+        ];
+        
+        // Mappa Reparto -> elenco Attività disponibili (dinamico in base al reparto selezionato)
+        let repartiAttivita = {
+            "P.E.F.": ["Controllo", "Sanzionamento", "Rilascio documenti", "Calcolo", "Revisione", "Notificazione"],
+            "A.D.M.": ["Controllo", "Sanzionamento", "Rilascio documenti", "Calcolo", "Revisione", "Notificazione"],
+            "A.T.P.I.": ["Ronda", "Scorta", "Posto di Blocco", "Intervento Speciale"],
+            "G.I.C.O.": [], // Nessuna attività predefinita: struttura predisposta per aggiunte future
+            "R.O.A.N.": ["VEDI RAPPORTO ROAN", "Servizio Aereo", "Servizio Navale", "Controlli"],
+            "Scuola Allievi": ["Lezione 1", "Lezione 2", "Lezione 3", "Supervisione Esami", "Correzione Esami", "Colloquio", "Spiegazioni Integrative"]
+        };
+
+        let storedPersonale = localStorage.getItem('gdf_personale');
+        
+        let defaultPersonale = storedPersonale ? JSON.parse(storedPersonale) : [
+            "[Gen. C.A.] Antonio Sosa | GDF-0001",
+            "[Col.] Giampiero Mastrota | GDF-0002",
+            "[Magg.] Nicolò Della Chiesa | GDF-0005",
+            "[Cap.] Alessandro Fontana | GDF-0026",
+            "[Ten.] Vittorio Carcatella | GDF-0004",
+            "[S.Ten.] Stefano Saraceni | GDF-0058",
+            "[Mar.] Ludovico Caimano | GDF-0016",
+            "[Mar.] Matteo Salvini | GDF-0144",
+            "[Mar.] Liam Caruso | GDF-0116",
+            "[Brig. Ca. Qs.] Michele Ciriello | GDF-0134",
+            "[Mar.] Riccardo DeAngelis | GDF-0141",
+            "[Brig. Ca.] James Oconnor | GDF-0091",
+            "[Brig. Ca.] Alberto Parisi | GDF-0100",
+            "[Brig. Ca.] Matteo Terranova | GDF-0117",
+            "[Brig.Ca] Paolo Moschini | GDF-0123",
+            "[V.Brig.] Francesco Will | GDF-0125",
+            "[V.Brig.] Federico Ferrari | GDF-0127",
+            "[App. Sc. Qs.] Lamberto Giannini | GDF-0153",
+            "[App. Sc.] Lucio Cesare | GDF-0103",
+            "[App. Sc.] Davide Mancini | GDF-0150",
+            "[App. Sc. Qs.] Matteo Cacciatore | GDF-0158",
+            "[App. Sc. Qs.] Peppe Alessandrini | GDF-0159",
+            "[App.] Gurkenzupfer Eichhörnchen | GDF-0122",
+            "[App.] Matteo Ricci | GDF-0143",
+            "[App. Sc.] Luigi Mazza | GDF-0168",
+            "[Fin. Sc.] Massimo Cascata | GDF-0174",
+            "[Fin.] Antonio Esposito | GDF-0160",
+            "[Fin.] Giacomo Valente | GDF-0164",
+            "[Fin.] Giuseppe Mastromauro | GDF-0165",
+            "[App.] Diego Vega | GDF-0166",
+            "[All. Fin.] Matteo Stratix | GDF-0172",
+            "[All. Fin.] Stefano Valterri | GDF-0173"
+            
+        ];
+
+        let storedCds = localStorage.getItem('gdf_cds');
+        let elencoArticoliCds = storedCds ? JSON.parse(storedCds) : [
+            "Art. 9 bis c.d.s. - Gare clandestine",
+            "Art. 78 c.d.s. - Veicolo con modifiche non consentite",
+            "Art. 80 c.d.s. - Veicoli non conformi alla circolazione",
+            "Art. 100 c.d.s. - Veicolo sprovvisto di targa o con targa irregolare",
+            "Art. 116 c.d.s. - Guida senza Patente",
+            "Art. 141 c.d.s. - Gare di velocità",
+            "Art. 142 c.d.s. - Eccesso di velocità",
+            "Art. 143 c.d.s. - Guida contromano",
+            "Art. 145 c.d.s. - Inosservanza dello Stop",
+            "Art. 146 c.d.s. - Oltrepassamento della striscia longitudinale continua",
+            "Art. 148 c.d.s. - Sorpasso irregolare",
+            "Art. 154 c.d.s. - Inversione del senso di marcia irregolare",
+            "Art. 158 c.d.s. - Divieto di Sosta",
+            "Art. 169 c.d.s. - Trasporto di persone in sovrannumero",
+            "Art. 170 c.d.s. - Tentato decollo (impennata)",
+            "Art. 171 c.d.s. - Mancato uso del casco protettivo",
+            "Art. 186 bis c.d.s. - Guida in stato di ebbrezza",
+            "Art. 187 c.d.s. - Guida in stato di sostanze stupefacenti",
+            "Art. 189 c.d.s. - Fuga in caso di incidente",
+            "Art. 192 c.d.s. - Inosservanza all'Alt",
+            "Art. 193 c.d.s. - Obbligo dell'assicurazione della responsabilità civile"
+        ];
+
+        let storedCp = localStorage.getItem('gdf_cp');
+        let elencoArticoliCp = storedCp ? JSON.parse(storedCp) : [
+            "Art. 277 c.p. - Offesa alla libertà del Presidente della Repubblica",
+            "Art. 278 c.p. - Offesa all'onore o al prestigio del Presidente della Repubblica",
+            "Art. 322 c.p. - Istigazione alla corruzione",
+            "Art. 336 c.p. - Violenza o minaccia a un pubblico ufficiale",
+            "Art. 337 c.p. - Resistenza a un pubblico ufficiale",
+            "Art. 338 c.p. - Violenza o minaccia ad un Corpo politico, amministrativo o giudiziario o ai suoi singoli componenti",
+            "Art. 340 c.p. - Interruzione di un ufficio o servizio pubblico o di un servizio di pubblica necessità",
+            "Art. 341 bis c.p. - Oltraggio a pubblico ufficiale",
+            "Art. 342 c.p. - Oltraggio a un Corpo politico, amministrativo o giudiziario",
+            "Art. 343 c.p. - Oltraggio a un magistrato in udienza",
+            "Art. 347 c.p. - Usurpazione di funzioni pubbliche",
+            "Art. 348 c.p. - Esercizio abusivo di una professione",
+            "Art. 349 c.p. - Violazione di sigilli",
+            "Art. 378 c.p. - Favoreggiamento personale",
+            "Art. 379 c.p. - Favoreggiamento reale",
+            "Art. 385 c.p. - Evasione",
+            "Art. 386 c.p. - Procurata evasione",
+            "Art. 414 c.p. - Istigazione a delinquere",
+            "Art. 415 c.p. - Istigazione a disobbedire alle leggi",
+            "Art. 421 c.p. - Pubblica Intimidazione",
+            "Art. 423 c.p. - Incendio",
+            "Art. 494 c.p. - Sostituzione di persona",
+            "Art. 495 c.p. - Falsa attestazione o dichiarazione a un pubblico ufficiale sulla identità o su qualità personali proprie o di altri",
+            "Art. 498 c.p. - Usurpazione di titoli o di onori",
+            "Art. 56 e 575 c.p. - Tentato omicidio",
+            "Art. 581 c.p. - Percosse",
+            "Art. 582 c.p. - Lesione personale",
+            "Art. 588 c.p. - Rissa",
+            "Art. 590 bis c.p. - Lesioni personali stradali gravi o gravissime",
+            "Art. 593 c.p. - Omissione di soccorso",
+            "Art. 605 c.p. - Sequestro di persona",
+            "Art. 611 c.p. - Violenza o minaccia per costringere a commettere un reato",
+            "Art. 612 c.p. - Minaccia",
+            "Art. 613 bis c.p. - Tortura",
+            "Art. 614 c.p. - Violazione di domicilio",
+            "Art. 628 c.p. - Rapina",
+            "Art. 629 c.p. - Estorsione",
+            "Art. 635 c.p. - Danneggiamento",
+            "Art. 640 c.p. - Truffa",
+            "Art. 646 c.p. - Appropriazione Indebita",
+            "Art. 648 c.p. - Ricettazione",
+            "Art. 648 bis c.p. - Riciclaggio",
+            "Art. 648 ter c.p. - Impiego di denaro, beni o utilità di provenienza illecita",
+            "Art. 648 ter 1 c.p. - Autoriciclaggio",
+            "Art. 651 c.p. - Rifiuto d'indicazioni sulla propria identità personale",
+            "Art. 658 c.p. - Procurato allarme presso l'Autorità",
+            "Art. 660 c.p. - Molestia o disturbo alle persone",
+            "Art. 682 c.p. - Ingresso arbitrario in luoghi, ove l'accesso è vietato nell'interesse militare dello Stato",
+            "Art. 695 c.p. - Fabbricazione o commercio non autorizzati di armi",
+            "Art. 697 c.p. - Detenzione abusiva di armi",
+            "Art. 699 c.p. - Porto abusivo di armi",
+            "Art. 703 c.p. - Accensioni ed esplosioni pericolose",
+            "Art. 707 c.p. - Possesso ingiustificato di chiavi alterate o di grimaldelli",
+            "Art. 73 TUS - Produzione, traffico e detenzione illeciti di sostanze stupefacenti ai fini di spaccio",
+            "Art. 75 TUS - Detenzione, importazione, esportazione, acquisto di sostanze stupefacenti per uso personale",
+            "Art. 18 TULPS - Organizzazione di una riunione in luogo pubblico o aperto al pubblico senza preventiva",
+            "Art. 28 TULPS - Fabbricazione, assemblaggio, raccolta, detenzione e vendita senza licenza di armi da guerra, di armi ad esse analoghe e di equipaggiamenti militari",
+            "Art. 5 L. 152/1975 - Uso di maschere, caschi protettivi, o di qualunque altro mezzo atto a rendere difficoltoso il riconoscimento della persona"
+        ];
+
+        // Lista Esercenti Commerciali (Facilmente modificabile)
+        let esercentiCommerciali = [
+            "Acr Roma🔧",
+            "Prestige Motorsport 🚗" ,
+            "Concessionario Savastano 🚗",
+            "Concessionario Voltra 🚗⚡",
+            "Eterna Motori - Auto Usate 🚙",
+            "FlyItaly✈️",
+            "JDM Garage 🏁",
+            "Luxury Garage 🚘",
+            "Nautica Mediterranea ⛵",
+            "D&S Vintage Motors 🕰️",
+            "Autodromo Latina🏎️🏁",
+            "Officina Evo 🛠️",
+            "Officina Maranello🔧",
+            "Officina STR🔧",
+            "Officina Underground🛠️",
+            "RemoVia🚧​",
+            "Resort Paradiso 🍾",
+            "Armeria Bullet🔫",
+            "Armeria Imperiale 🔫",
+            "Armeria Italia🔫",
+            "Armeria Enigma🔫 ",
+            "Alamo Island 🏝️⁠",
+            "Aqua Bar 🐟 ",
+            "Baia Reale🏖️ ",
+            "Bowling🎳 ",
+            "Caffetteria Gemelli ☕ ",
+            "Casinò 🎰 ",
+            "Chiosco da Ferdy 🍝",
+            "Club 77 🍸",
+            "Club Smeraldo🍸",
+            "Er Paninaro 🍔",
+            "Fight Club di Roma 💪 ",
+            "Ganjaland 🌿",
+            "Sapore di Sushi 🍣",
+            "SmoKING💨",
+            "IPRP Beach 🍹",
+            "Perla Resort 🏖️",
+            "Pizzeria 🍕",
+            "Ristorante Romantica 🌹  ",
+            "The Palace🏛️",
+            "Twiga Club 💎 ",
+            "Vanilla Unicorn🦄 ",
+            "Venezia Exclusive Club 🌃",
+            "Banco dei Pegni ⚒️ ",
+            "Custodia Assicurazioni🛡️",
+            "Holding Berlusconi Group S.p.A. 🧑‍💼",
+            "Ispettore Ambientale 🌳",
+            "Paradise News 📰",
+            "ProntoTaxi 🚕",
+            "Studio Legale FCLEX-Croari 🕰️",
+            "Onoranze Funebri Capolinea ⚰️",
+            "Vigilanza RomalPol 🚨",
+            "Casa Ideale🏠 ",
+            "Logistica Metropolitana📦",
+            "ALTRO"
+        ];
+
+        let storedReports = localStorage.getItem('gdf_savedReports');
+        let savedReports = storedReports ? JSON.parse(storedReports) : [];
+        let draggedElement = null;
+        let activeTargetTextarea = null;
+        let activePersonaleContainer = null;
+        let isCustomPersonaleMode = false;
+        let pendingConfirmAction = null; // Variabile per gestire l'azione confermata nel modal
+
+        window.onload = function() {
+            popolaSelectGradi();
+            popolaImpostazioniTextareas();
+
+            if(localStorage.getItem('gdf_user_grado')) {
+                document.getElementById('user-grado').value = localStorage.getItem('gdf_user_grado');
+            }
+            if(localStorage.getItem('gdf_user_nome')) {
+                document.getElementById('user-nome').value = localStorage.getItem('gdf_user_nome');
+            }
+            if(localStorage.getItem('gdf_ora_inizio')) {
+                document.getElementById('ora-inizio').value = localStorage.getItem('gdf_ora_inizio');
+            }
+            if(localStorage.getItem('gdf_ora_fine')) {
+                document.getElementById('ora-fine').value = localStorage.getItem('gdf_ora_fine');
+            }
+
+            const savedCountEl = document.getElementById('saved-count');
+            if(savedCountEl) savedCountEl.textContent = savedReports.length;
+            aggiornaListaRegistro();
+
+            updatePreview();
+        };
+
+        function salvaInfoOperatore() {
+            const grado = document.getElementById('user-grado').value;
+            const nome = document.getElementById('user-nome').value;
+            const inizio = document.getElementById('ora-inizio').value;
+            const fine = document.getElementById('ora-fine').value;
+
+            localStorage.setItem('gdf_user_grado', grado);
+            localStorage.setItem('gdf_user_nome', nome);
+            localStorage.setItem('gdf_ora_inizio', inizio);
+            localStorage.setItem('gdf_ora_fine', fine);
+            updatePreview();
+        }
+
+        function showConfirmModal(msg, actionCallback) {
+            document.getElementById('confirm-modal-msg').innerHTML = msg;
+            pendingConfirmAction = actionCallback;
+            const modal = document.getElementById('custom-confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Animazione di entrata
+            setTimeout(() => {
+                modal.querySelector('.bg-white').classList.remove('scale-95');
+                modal.querySelector('.bg-white').classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('custom-confirm-modal');
+            modal.querySelector('.bg-white').classList.remove('scale-100');
+            modal.querySelector('.bg-white').classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                pendingConfirmAction = null;
+            }, 150);
+        }
+
+        document.getElementById('confirm-modal-btn').addEventListener('click', () => {
+            if (pendingConfirmAction) {
+                pendingConfirmAction();
+            }
+            closeConfirmModal();
+        });
+
+        function parseOperatoreString(str) {
+            // Cerca di estrarre: [Grado] Nome | Matricola
+            const match = str.match(/^\[(.*?)\]\s+(.*?)(?:\s*\|\s*(.*))?$/);
+            if (match) {
+                return { 
+                    grado: match[1].trim(), 
+                    nome: match[2].trim(), 
+                    mat: match[3] ? match[3].trim() : '' 
+                };
+            }
+            return { grado: '', nome: str.trim(), mat: '' };
+        }
+
+        function renderPersonaleSettings() {
+            const container = document.getElementById('settings-personale-container');
+            if(!container) return;
+            container.innerHTML = '';
+            
+            // Renderizza quelli esistenti
+            defaultPersonale.forEach((p, idx) => {
+                const parsed = parseOperatoreString(p);
+                container.appendChild(createPersonaleRow(parsed.grado, parsed.nome, parsed.mat, idx));
+            });
+            
+            // Aggiungi riga vuota per nuovo inserimento (idx = -1)
+            const addDivider = document.createElement('div');
+            addDivider.className = "border-t border-slate-200 mt-3 pt-2 mb-1 text-xs font-semibold text-slate-500 uppercase tracking-wider";
+            addDivider.textContent = "Aggiungi Nuovo Operatore";
+            container.appendChild(addDivider);
+            
+            container.appendChild(createPersonaleRow(defaultGradi[0], '', '', -1));
+        }
+
+        function createPersonaleRow(gradoVal, nomeVal, matVal, idx) {
+            const div = document.createElement('div');
+            // Stile differenziato se è la riga di aggiunta (-1)
+            div.className = `personale-edit-row flex items-center gap-2 p-2 border rounded transition-colors ${idx === -1 ? 'bg-indigo-50 border-indigo-200' : 'bg-white border-slate-200 hover:border-slate-300'}`;
+            
+            let optionsHTML = '';
+            defaultGradi.forEach(g => {
+                optionsHTML += `<option value="${g}" ${g === gradoVal ? 'selected' : ''}>${g}</option>`;
+            });
+
+            const isNew = idx === -1;
+            const btnSaveClass = isNew ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "text-emerald-600 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200";
+            const btnSaveIcon = isNew ? '<i class="fa-solid fa-plus mr-1"></i> Aggiungi' : '<i class="fa-solid fa-check"></i>';
+            const btnDelHTML = isNew ? '' : `<button onclick="requestDeletePersonaleRow(${idx}, '${nomeVal.replace(/'/g, "\\'")}')" class="text-red-500 bg-red-50 hover:bg-red-100 border border-red-200 p-1.5 rounded transition-colors w-[30px] flex items-center justify-center" title="Elimina"><i class="fa-solid fa-trash text-xs"></i></button>`;
+
+            div.innerHTML = `
+                <div class="w-1/4">
+                    <select class="pe-grado w-full text-xs border border-slate-300 rounded p-1.5 bg-white focus:outline-none focus:border-gdf-yellow">
+                        ${optionsHTML}
+                    </select>
+                </div>
+                <div class="w-2/4">
+                    <input type="text" class="pe-nome w-full text-xs border border-slate-300 rounded p-1.5 bg-white focus:outline-none focus:border-gdf-yellow" placeholder="Es. Mario Rossi" value="${nomeVal}">
+                </div>
+                <div class="w-1/4">
+                    <input type="text" class="pe-mat w-full text-xs border border-slate-300 rounded p-1.5 bg-white focus:outline-none focus:border-gdf-yellow uppercase" placeholder="Es. GDF-001" value="${matVal}">
+                </div>
+                <div class="w-[60px] flex gap-1 justify-end shrink-0">
+                    <button onclick="requestSavePersonaleRow(this, ${idx})" class="${btnSaveClass} p-1.5 rounded transition-colors flex-grow flex items-center justify-center text-xs font-semibold" title="Salva">${btnSaveIcon}</button>
+                    ${btnDelHTML}
+                </div>
+            `;
+            return div;
+        }
+
+        function requestSavePersonaleRow(btn, idx) {
+            const row = btn.closest('.personale-edit-row');
+            const selGrado = row.querySelector('.pe-grado').value;
+            const inNome = row.querySelector('.pe-nome').value.trim();
+            const inMat = row.querySelector('.pe-mat').value.trim();
+            
+            if(!inNome) {
+                mostraToast("⚠️ Il nome dell'operatore non può essere vuoto!");
+                return;
+            }
+            
+            let actionMsg = "";
+            if (idx === -1) {
+                actionMsg = `Sei sicuro di voler <b>aggiungere</b> l'operatore:<br><span class="text-indigo-600 font-bold mt-2 inline-block">[${selGrado}] ${inNome} ${inMat ? '| '+inMat : ''}</span>?`;
+            } else {
+                actionMsg = `Sei sicuro di voler <b>salvare le modifiche</b> per l'operatore:<br><span class="text-emerald-600 font-bold mt-2 inline-block">[${selGrado}] ${inNome} ${inMat ? '| '+inMat : ''}</span>?`;
+            }
+                
+            showConfirmModal(actionMsg, () => {
+                eseguiSavePersonaleRow(selGrado, inNome, inMat, idx);
+            });
+        }
+
+        function eseguiSavePersonaleRow(grado, nome, mat, idx) {
+            let finalString = `[${grado}] ${nome}`;
+            if(mat) finalString += ` | ${mat}`;
+            
+            if(idx === -1) {
+                defaultPersonale.push(finalString);
+                mostraToast("✅ Nuovo operatore aggiunto!");
+            } else {
+                defaultPersonale[idx] = finalString;
+                mostraToast("✅ Dati operatore aggiornati!");
+            }
+            
+            localStorage.setItem('gdf_personale', JSON.stringify(defaultPersonale));
+            renderPersonaleSettings(); // Re-renderizza la lista
+        }
+
+        function requestDeletePersonaleRow(idx, nome) {
+            showConfirmModal(`Sei sicuro di voler <b>eliminare</b> permanentemente l'operatore <b class="text-red-500">${nome}</b> dal sistema?`, () => {
+                defaultPersonale.splice(idx, 1);
+                localStorage.setItem('gdf_personale', JSON.stringify(defaultPersonale));
+                mostraToast("🗑️ Operatore eliminato.");
+                renderPersonaleSettings();
+            });
+        }
+
+        function popolaSelectGradi() {
+            const headerGrado = document.getElementById('user-grado');
+            if (!headerGrado) return;
+            const currentVal = headerGrado.value;
+            headerGrado.innerHTML = '';
+            defaultGradi.forEach(g => {
+                const opt = document.createElement('option');
+                opt.value = g;
+                opt.textContent = g;
+                if(g === currentVal) opt.selected = true;
+                headerGrado.appendChild(opt);
+            });
+        }
+
+        function popolaImpostazioniTextareas() {
+            const sGradi = document.getElementById('settings-gradi');
+            const sPatt = document.getElementById('settings-pattuglie');
+            const sCds = document.getElementById('settings-cds');
+            const sCp = document.getElementById('settings-cp');
+
+            if (sGradi) sGradi.value = defaultGradi.join('\n');
+            if (sPatt) sPatt.value = defaultPattuglie.join('\n');
+            if (sCds) sCds.value = elencoArticoliCds.join('\n');
+            if (sCp) sCp.value = elencoArticoliCp.join('\n');
+            
+            // Invece di popolare una textarea, renderizziamo la nuova UI
+            renderPersonaleSettings();
+        }
+
+        function salvaImpostazioniGradi() {
+            const raw = document.getElementById('settings-gradi').value;
+            defaultGradi = raw.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+            localStorage.setItem('gdf_gradi', JSON.stringify(defaultGradi));
+            popolaSelectGradi();
+            
+            // Aggiorna le select attive nella timeline
+            document.querySelectorAll('.collega-grado').forEach(sel => {
+                const currentVal = sel.value;
+                sel.innerHTML = '';
+                defaultGradi.forEach(g => {
+                    const opt = document.createElement('option');
+                    opt.value = g;
+                    opt.textContent = g;
+                    if(g === currentVal) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            });
+            
+            // Ricarica anche la UI del personale per mostrare i nuovi gradi nei dropdown
+            renderPersonaleSettings(); 
+            mostraToast("Gradi aggiornati!");
+        }
+
+        function salvaImpostazioniPattuglie() {
+            const raw = document.getElementById('settings-pattuglie').value;
+            defaultPattuglie = raw.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+            localStorage.setItem('gdf_pattuglie', JSON.stringify(defaultPattuglie));
+            refreshAllPattuglieSelects();
+            mostraToast("Pattuglie aggiornate!");
+        }
+
+        function salvaImpostazioniCds() {
+            const raw = document.getElementById('settings-cds').value;
+            elencoArticoliCds = raw.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+            localStorage.setItem('gdf_cds', JSON.stringify(elencoArticoliCds));
+            mostraToast("Codice della Strada aggiornato!");
+        }
+
+        function salvaImpostazioniCp() {
+            const raw = document.getElementById('settings-cp').value;
+            elencoArticoliCp = raw.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+            localStorage.setItem('gdf_cp', JSON.stringify(elencoArticoliCp));
+            mostraToast("Codice Penale aggiornato!");
+        }
+
+        function refreshAllPattuglieSelects() {
+            document.querySelectorAll('.e-pattuglia, .e-pattuglia-nome').forEach(sel => {
+                const currentVal = sel.value;
+                sel.innerHTML = '';
+                defaultPattuglie.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p;
+                    opt.textContent = p;
+                    if(p === currentVal) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            });
+        }
+
+        function openLegalModal(btn, type) {
+            const block = btn.closest('.event-block');
+            activeTargetTextarea = block.querySelector(type === 'cds' ? '.e-sanzioni' : '.e-reati');
+            
+            const listContainer = document.getElementById('modal-list-container');
+            const titleEl = document.getElementById('modal-title');
+            listContainer.innerHTML = '';
+            document.getElementById('modal-search').value = '';
+
+            const items = type === 'cds' ? elencoArticoliCds : elencoArticoliCp;
+            titleEl.innerHTML = `<i class="fa-solid fa-scale-balanced text-gdf-yellow"></i> Seleziona Articoli ${type === 'cds' ? 'Codice della Strada (CdS)' : 'Codice Penale (CP)'}`;
+
+            const currentValues = activeTargetTextarea.value.split('\n').map(s => s.trim());
+
+            items.forEach((item, index) => {
+                const isChecked = currentValues.includes(item) ? 'checked' : '';
+                const div = document.createElement('div');
+                div.className = "flex items-center gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer modal-item-row";
+                div.innerHTML = `
+                    <input type="checkbox" id="modal-chk-${index}" value="${item}" ${isChecked} class="w-4 h-4 text-gdf-yellow rounded border-slate-300 focus:ring-gdf-yellow">
+                    <label for="modal-chk-${index}" class="text-sm font-medium text-slate-700 cursor-pointer flex-grow">${item}</label>
+                `;
+                div.onclick = (e) => {
+                    if(e.target.tagName !== 'INPUT') {
+                        const chk = div.querySelector('input');
+                        chk.checked = !chk.checked;
+                    }
+                };
+                listContainer.appendChild(div);
+            });
+
+            document.getElementById('legal-modal').classList.remove('hidden');
+            document.getElementById('legal-modal').classList.add('flex');
+        }
+
+        function closeLegalModal() {
+            document.getElementById('legal-modal').classList.remove('flex');
+            document.getElementById('legal-modal').classList.add('hidden');
+            activeTargetTextarea = null;
+        }
+
+        function filterModalList() {
+            const query = document.getElementById('modal-search').value.toLowerCase();
+            const rows = document.querySelectorAll('.modal-item-row');
+            rows.forEach(row => {
+                const text = row.querySelector('label').textContent.toLowerCase();
+                if(text.includes(query)) {
+                    row.style.display = 'flex';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        function confirmLegalSelection() {
+            if(!activeTargetTextarea) return;
+            const checkboxes = document.querySelectorAll('#modal-list-container input[type="checkbox"]:checked');
+            let selectedItems = [];
+            checkboxes.forEach(chk => selectedItems.push(chk.value));
+
+            activeTargetTextarea.value = selectedItems.length > 0 ? selectedItems.join('\n') : "";
+            updatePreview();
+            closeLegalModal();
+        }
+
+        function openPersonaleModal(btn, isCustom = false) {
+            const block = btn.closest('.event-block');
+            isCustomPersonaleMode = isCustom;
+            activePersonaleContainer = isCustom ? block.querySelector('.e-testo') : block.querySelector('.colleghi-list');
+
+            const listContainer = document.getElementById('personale-list-container');
+            listContainer.innerHTML = '';
+            document.getElementById('personale-search').value = '';
+
+            defaultPersonale.forEach((pers, index) => {
+                const div = document.createElement('div');
+                div.className = "flex items-center gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer personale-item-row";
+                div.innerHTML = `
+                    <input type="checkbox" id="pers-chk-${index}" value="${pers}" class="w-4 h-4 text-gdf-yellow rounded border-slate-300 focus:ring-gdf-yellow">
+                    <label for="pers-chk-${index}" class="text-sm font-medium text-slate-700 cursor-pointer flex-grow">${pers}</label>
+                `;
+                div.onclick = (e) => {
+                    if(e.target.tagName !== 'INPUT') {
+                        const chk = div.querySelector('input');
+                        chk.checked = !chk.checked;
+                    }
+                };
+                listContainer.appendChild(div);
+            });
+
+            document.getElementById('personale-modal').classList.remove('hidden');
+            document.getElementById('personale-modal').classList.add('flex');
+        }
+
+        function closePersonaleModal() {
+            document.getElementById('personale-modal').classList.remove('flex');
+            document.getElementById('personale-modal').classList.add('hidden');
+            activePersonaleContainer = null;
+        }
+
+        function filterPersonaleList() {
+            const query = document.getElementById('personale-search').value.toLowerCase();
+            const rows = document.querySelectorAll('.personale-item-row');
+            rows.forEach(row => {
+                const text = row.querySelector('label').textContent.toLowerCase();
+                if(text.includes(query)) {
+                    row.style.display = 'flex';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        function confirmPersonaleSelection() {
+            if(!activePersonaleContainer) return;
+            const checkboxes = document.querySelectorAll('#personale-list-container input[type="checkbox"]:checked');
+            
+            if (isCustomPersonaleMode) {
+                let currentText = activePersonaleContainer.value.trim();
+                checkboxes.forEach(chk => {
+                    const cleanVal = chk.value.split('|')[0].trim();
+                    if(currentText === "") {
+                        currentText = cleanVal;
+                    } else {
+                        currentText += ", " + cleanVal;
+                    }
+                });
+                activePersonaleContainer.value = currentText;
+            } else {
+                checkboxes.forEach(chk => {
+                    const cleanVal = chk.value.split('|')[0].trim();
+                    const match = cleanVal.match(/^\[(.*?)\]\s+(.*)$/);
+                    if(match) {
+                        const g = match[1];
+                        const n = match[2];
+                        activePersonaleContainer.appendChild(createCollegaRowHTML(g, n));
+                    }
+                });
+            }
+
+            updatePreview();
+            closePersonaleModal();
+        }
+
+        function switchTab(tabName) {
+            ['dashboard', 'registro', 'impostazioni'].forEach(t => {
+                const tabEl = document.getElementById(`tab-${t}`);
+                const btnEl = document.getElementById(`tab-btn-${t}`);
+                if (tabEl) {
+                    tabEl.classList.add('hidden');
+                    tabEl.classList.remove('flex');
+                }
+                if (btnEl) {
+                    btnEl.classList.remove('bg-gdf-yellow', 'text-slate-900', 'shadow');
+                    btnEl.classList.add('text-slate-300');
+                }
+            });
+
+            const activeTab = document.getElementById(`tab-${tabName}`);
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            if (activeTab) {
+                activeTab.classList.remove('hidden');
+                activeTab.classList.add('flex');
+            }
+            if (activeBtn) {
+                activeBtn.classList.add('bg-gdf-yellow', 'text-slate-900', 'shadow');
+                activeBtn.classList.remove('text-slate-300');
+            }
+        }
+
+        function addEvent(type) {
+            const emptyState = document.getElementById('empty-state');
+            if (emptyState) emptyState.style.display = 'none';
+            
+            const template = document.getElementById(`tpl-${type}`);
+            if (!template) return;
+            const clone = template.content.cloneNode(true);
+            
+            if(type === 'pattuglia') {
+                const sel = clone.querySelector('.e-pattuglia');
+                defaultPattuglie.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p;
+                    opt.textContent = p;
+                    sel.appendChild(opt);
+                });
+            }
+
+            if(type === 'scioglimento') {
+                const sel = clone.querySelector('.e-pattuglia-nome');
+                defaultPattuglie.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p;
+                    opt.textContent = p;
+                    sel.appendChild(opt);
+                });
+            }
+
+            if(type === 'repartuale') {
+                const repartoSel = clone.querySelector('.e-reparto');
+                const placeholderOpt = document.createElement('option');
+                placeholderOpt.value = "";
+                placeholderOpt.textContent = "-- Seleziona Reparto --";
+                repartoSel.appendChild(placeholderOpt);
+                Object.keys(repartiAttivita).forEach(r => {
+                    const opt = document.createElement('option');
+                    opt.value = r;
+                    opt.textContent = r;
+                    repartoSel.appendChild(opt);
+                });
+
+                const attivitaSel = clone.querySelector('.e-attivita');
+                popolaAttivitaSelect(attivitaSel, "");
+
+                // Popola gli Esercenti Commerciali (visibile solo per P.E.F. e A.D.M.)
+                const esercenteSel = clone.querySelector('.e-esercente');
+                esercentiCommerciali.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e;
+                    opt.textContent = e;
+                    esercenteSel.appendChild(opt);
+                });
+            }
+
+            const timeline = document.getElementById('timeline-container');
+            if (timeline) timeline.appendChild(clone);
+            
+            const blocks = document.querySelectorAll('.event-block');
+            const lastBlock = blocks[blocks.length - 1];
+            if(lastBlock) {
+                const timeInput = lastBlock.querySelector('.e-time');
+                if(timeInput) timeInput.focus();
+            }
+            
+            updatePreview();
+        }
+
+        function createCollegaRowHTML(selectedGrado = "App. Sc.", nomeVal = "") {
+            const div = document.createElement('div');
+            div.className = "flex items-center gap-2 collega-row relative";
+            
+            let optionsHTML = '';
+            defaultGradi.forEach(g => {
+                optionsHTML += `<option value="${g}" ${g === selectedGrado ? 'selected' : ''}>${g}</option>`;
+            });
+
+            div.innerHTML = `
+                <select class="collega-grado border border-slate-300 rounded px-2 py-1 text-xs bg-white focus:outline-none focus:border-blue-500" onchange="updatePreview()">
+                    ${optionsHTML}
+                </select>
+                <div class="relative flex-grow">
+                    <input type="text" class="collega-nome border border-slate-300 rounded px-2 py-1 text-xs w-full bg-white focus:outline-none focus:border-blue-500" placeholder="Nome Cognome" value="${nomeVal}" autocomplete="off" oninput="onCollegaNomeInput(this)" onfocus="onCollegaNomeFocus(this)">
+                    <div class="colleghi-suggestions absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded shadow-lg max-h-40 overflow-y-auto z-50 hidden"></div>
+                </div>
+                <button type="button" onclick="removeCollegaRow(this)" class="text-slate-400 hover:text-red-500 px-1"><i class="fa-solid fa-xmark"></i></button>
+            `;
+            return div;
+        }
+
+        function onCollegaNomeFocus(inputEl) {
+            showCollegaSuggestions(inputEl);
+        }
+
+        function onCollegaNomeInput(inputEl) {
+            showCollegaSuggestions(inputEl);
+            updatePreview();
+        }
+
+        function showCollegaSuggestions(inputEl) {
+            const row = inputEl.closest('.collega-row');
+            const suggestionsBox = row.querySelector('.colleghi-suggestions');
+            const query = inputEl.value.toLowerCase();
+            
+            const filtered = defaultPersonale.filter(p => p.toLowerCase().includes(query));
+            if (filtered.length === 0 || (filtered.length === 1 && filtered[0].toLowerCase() === query)) {
+                suggestionsBox.classList.add('hidden');
+                return;
+            }
+
+            let html = '';
+            filtered.forEach(pers => {
+                html += `<div class="p-2 hover:bg-slate-100 text-xs cursor-pointer border-b border-slate-100 last:border-none" onclick="selectCollegaSuggestion(this, \`${pers}\`)">${pers}</div>`;
+            });
+            suggestionsBox.innerHTML = html;
+            suggestionsBox.classList.remove('hidden');
+        }
+
+        function selectCollegaSuggestion(el, persStr) {
+            const row = el.closest('.collega-row');
+            const inputEl = row.querySelector('.collega-nome');
+            const selectEl = row.querySelector('.collega-grado');
+            const suggestionsBox = row.querySelector('.colleghi-suggestions');
+
+            const match = persStr.match(/^\[(.*?)\]\s+(.*?)\s*\|/);
+            if (match) {
+                const grado = match[1];
+                const nome = match[2];
+                selectEl.value = grado;
+                inputEl.value = nome;
+            } else {
+                inputEl.value = persStr;
+            }
+
+            suggestionsBox.classList.add('hidden');
+            updatePreview();
+        }
+
+        document.addEventListener('click', function(e) {
+            document.querySelectorAll('.colleghi-suggestions').forEach(box => {
+                if (!box.closest('.collega-row').contains(e.target)) {
+                    box.classList.add('hidden');
+                }
+            });
+        });
+
+        function addCollegaRow(btn) {
+            const block = btn.closest('.event-block');
+            const list = block.querySelector('.colleghi-list');
+            list.appendChild(createCollegaRowHTML());
+            updatePreview();
+        }
+
+        function removeCollegaRow(btn) {
+            const row = btn.closest('.collega-row');
+            row.remove();
+            updatePreview();
+        }
+
+        function onPattugliaChange(selectEl) {
+            const block = selectEl.closest('.event-block');
+            const val = selectEl.value;
+            const numContainer = block.querySelector('.unit-num-container');
+            if(val === "ATPI" || val === "P.E.F" || val === "A.D.M" || val === "Unità Cinofila") {
+                numContainer.style.display = 'block';
+            } else {
+                numContainer.style.display = 'none';
+            }
+            updatePreview();
+        }
+
+        function popolaAttivitaSelect(attivitaSel, reparto) {
+            attivitaSel.innerHTML = '';
+            const attivita = repartiAttivita[reparto];
+
+            if (!reparto) {
+                const opt = document.createElement('option');
+                opt.value = "";
+                opt.textContent = "-- Seleziona prima il Reparto --";
+                attivitaSel.appendChild(opt);
+                attivitaSel.disabled = true;
+                return;
+            }
+
+            if (!attivita || attivita.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = "";
+                opt.textContent = "Nessuna attività disponibile";
+                attivitaSel.appendChild(opt);
+                attivitaSel.disabled = true;
+                return;
+            }
+
+            attivitaSel.disabled = false;
+            attivita.forEach(a => {
+                const opt = document.createElement('option');
+                opt.value = a;
+                opt.textContent = a;
+                attivitaSel.appendChild(opt);
+            });
+        }
+
+        function onRepartoChange(selectEl) {
+            const block = selectEl.closest('.event-block');
+            const attivitaSel = block.querySelector('.e-attivita');
+            popolaAttivitaSelect(attivitaSel, selectEl.value);
+
+            // Gestione visibilità Esercente Commerciale (solo per P.E.F. e A.D.M.)
+            const val = selectEl.value;
+            const esercenteContainer = block.querySelector('.esercente-container');
+            if (val === "P.E.F." || val === "A.D.M.") {
+                esercenteContainer.style.display = 'block';
+            } else {
+                esercenteContainer.style.display = 'none';
+            }
+
+            updatePreview();
+        }
+
+        function removeEvent(btn) {
+            btn.closest('.event-block').remove();
+            const blocks = document.querySelectorAll('.event-block');
+            if(blocks.length === 0) {
+                const emptyState = document.getElementById('empty-state');
+                if (emptyState) emptyState.style.display = 'block';
+            }
+            updatePreview();
+        }
+
+        function onDragStart(e) {
+            draggedElement = e.currentTarget.closest('.event-block');
+            if (draggedElement) draggedElement.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function onDragOver(e) {
+            e.preventDefault();
+            const container = document.getElementById('timeline-container');
+            const afterElement = getDragAfterElement(container, e.clientY);
+            const currentDragging = document.querySelector('.dragging');
+            if(currentDragging) {
+                if(afterElement == null) {
+                    container.appendChild(currentDragging);
+                } else {
+                    container.insertBefore(currentDragging, afterElement);
+                }
+            }
+        }
+
+        function onDrop(e) {
+            e.preventDefault();
+        }
+
+        function onDragEnd(e) {
+            const currentDragging = document.querySelector('.dragging');
+            if(currentDragging) {
+                currentDragging.classList.remove('dragging');
+            }
+            draggedElement = null;
+            updatePreview();
+        }
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.event-block:not(.dragging)')];
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if(offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        function updatePreview() {
+            const gradoEl = document.getElementById('user-grado');
+            const nomeEl = document.getElementById('user-nome');
+            const oraInizioEl = document.getElementById('ora-inizio');
+            const oraFineEl = document.getElementById('ora-fine');
+            const previewEl = document.getElementById('previewOutput');
+
+            if (!previewEl) return;
+
+            const grado = gradoEl ? gradoEl.value : "";
+            const nome = nomeEl && nomeEl.value.trim() !== "" ? nomeEl.value.trim() : "Nome Cognome";
+            const oraInizio = oraInizioEl && oraInizioEl.value ? oraInizioEl.value : "HH:MM";
+            const oraFine = oraFineEl ? oraFineEl.value : "";
+
+            let md = `${oraInizio} • [${grado}] ${nome} entra in servizio\n\n`;
+
+            const events = document.querySelectorAll('.event-block');
+            let repartualeGroupOpen = false;
+            let repartualeGroupReparto = null;
+            events.forEach(event => {
+                const type = event.getAttribute('data-type');
+                const timeInput = event.querySelector('.e-time');
+                const time = timeInput && timeInput.value ? timeInput.value : "HH:MM";
+
+                // Chiude un eventuale gruppo di Attività Repartuali aperto se il prossimo
+                // evento non è un'altra Attività Repartuale (mantiene la spaziatura tra le sezioni)
+                if (type !== 'repartuale' && repartualeGroupOpen) {
+                    md += `\n`;
+                    repartualeGroupOpen = false;
+                    repartualeGroupReparto = null;
+                }
+
+                if (type === 'pattuglia') {
+                    const pattugliaEl = event.querySelector('.e-pattuglia');
+                    let pattuglia = pattugliaEl ? pattugliaEl.value : "Artiglio 21";
+                    const numInput = event.querySelector('.e-numunita');
+                    if((pattuglia === "ATPI" || pattuglia === "P.E.F" || pattuglia === "A.D.M" || pattuglia === "Unità Cinofila") && numInput && numInput.value) {
+                        pattuglia = `${pattuglia} ${numInput.value}`;
+                    }
+
+                    const fraseEl = event.querySelector('.e-frase');
+                    const frase = fraseEl ? fraseEl.value : "prendo";
+                    const collegaRows = event.querySelectorAll('.collega-row');
+                    let colleghiArr = [];
+                    collegaRows.forEach(row => {
+                        const g = row.querySelector('.collega-grado').value;
+                        const n = row.querySelector('.collega-nome').value.trim();
+                        if(n) {
+                            colleghiArr.push(`[${g}] ${n}`);
+                        }
+                    });
+                    const colleghiStr = colleghiArr.length > 0 ? colleghiArr.join(', ') : "[Grado] Nome Cognome";
+
+                    md += `――――― ${pattuglia.toUpperCase()} ―――――\n`;
+                    
+                    let prepSu = "su l'";
+                    let art = "l'";
+                    
+                    if (pattuglia.startsWith("Volpe")) { 
+                        prepSu = "sulla "; 
+                        art = "la "; 
+                    } else if (pattuglia.startsWith("C.O.") || pattuglia.startsWith("P.E.F") || pattuglia.startsWith("Desk")) { 
+                        prepSu = "sul "; 
+                        art = "il "; 
+                    } else if (pattuglia.startsWith("A.D.M") || pattuglia.startsWith("ATPI") || pattuglia.startsWith("Unità")) { 
+                        prepSu = "sull'"; 
+                        art = "l'"; 
+                    }
+
+                    if (frase === 'prendo') {
+                        md += `${time} • Prendo posto ${prepSu}${pattuglia} in qualità di operatore, con me:\n➢ ${colleghiStr}\n\n`;
+                    } else if (frase === 'formo') {
+                        md += `${time} • Formo ${art}${pattuglia} insieme ai colleghi:\n➢ ${colleghiStr}\n\n`;
+                    } else if (frase === 'costituisco') {
+                        md += `${time} • Costituisco l'equipaggio ${pattuglia} unitamente ai militari:\n➢ ${colleghiStr}\n\n`;
+                    }
+                }
+                else if (type === 'scioglimento') {
+                    const pattugliaNomeEl = event.querySelector('.e-pattuglia-nome');
+                    const motivoEl = event.querySelector('.e-motivo');
+                    const pattugliaNome = pattugliaNomeEl ? pattugliaNomeEl.value : "Artiglio 21";
+                    const motivo = motivoEl ? motivoEl.value : "rientro per scioglimento";
+
+                    md += `――――― ${pattugliaNome.toUpperCase()} ―――――\n`;
+                    md += `${time} • ${motivo}\n\n`;
+                }
+                else if (type === 'pausa') {
+                    const azioneEl = event.querySelector('.e-azione');
+                    const azione = azioneEl ? azioneEl.value : "interrompe il servizio";
+                    md += `${time} • [${grado}] ${nome} ${azione}\n`;
+                    if(azione.includes("interrompe")) {
+                        md += `---------------------------------------------\n`;
+                    }
+                    md += `\n`;
+                }
+                else if (type === 'rapina') {
+                    const introEl = event.querySelector('.e-intro');
+                    const crimEl = event.querySelector('.e-crim');
+                    const ostEl = event.querySelector('.e-ost');
+                    const contrEl = event.querySelector('.e-contr');
+                    const notaFinEl = event.querySelector('.e-notafinale');
+                    const esitoEl = event.querySelector('.e-esito');
+
+                    const intro = introEl ? introEl.value : "";
+                    const crim = crimEl ? crimEl.value : "0";
+                    const ost = ostEl ? ostEl.value : "0";
+                    const contr = contrEl ? contrEl.value : "";
+                    const notaFin = notaFinEl ? notaFinEl.value.trim() : "";
+                    const esito = esitoEl ? esitoEl.value : "Positivo";
+
+                    md += `―――――――\n`;
+                    md += `${time} • ${intro}\n`;
+                    md += `Descrizione all'arrivo:\n`;
+                    md += `➥ Criminali: ${crim}\n`;
+                    md += `➥ Ostaggi: ${ost}\n`;
+                    if (contr) {
+                        const contrClean = contr.trim().replace(/\.$/, ""); 
+                        md += `Contrattazione: ${contrClean}. `;
+                    }
+                    md += `Esito ${esito}.\n`;
+                    if(notaFin) {
+                        md += `➥ Nota: ${notaFin}\n`;
+                    }
+                    md += `―――――――\n\n`;
+                }
+                else if (type === 'arresto') {
+                    const soggettoEl = event.querySelector('.e-soggetto');
+                    const reatiEl = event.querySelector('.e-reati');
+                    const esitoArrEl = event.querySelector('.e-esito');
+
+                    const soggetto = soggettoEl ? soggettoEl.value : "";
+                    const reati = reatiEl ? reatiEl.value : "";
+                    const esitoArr = esitoArrEl ? esitoArrEl.value : "";
+
+                    md += `―――――――\n`;
+                    md += `${time} • Procedura d'Arresto & Codice Penale (CP)\n`;
+                    md += `➥ Soggetto: ${soggetto}\n`;
+                    md += `➥ Capi d'accusa / Reati:\n`;
+                    reati.split('\n').forEach(reato => {
+                        if(reato.trim()) md += `   - ${reato.trim()}\n`;
+                    });
+                    md += `➥ Esito: ${esitoArr}\n`;
+                    md += `―――――――\n\n`;
+                }
+                else if (type === 'controllo') {
+                    const tipoEl = event.querySelector('.e-tipo');
+                    const descEl = event.querySelector('.e-desc');
+                    const esitoEl = event.querySelector('.e-esito');
+
+                    const tipo = tipoEl ? tipoEl.value : "";
+                    const desc = descEl ? descEl.value : "";
+                    const esito = esitoEl ? esitoEl.value : "";
+
+                    md += `―――――――\n`;
+                    md += `${time} • Si procede con: ${tipo}\n`;
+                    md += `➥ Descrizione Attività: ${desc}\n`;
+                    md += `➥ Esito: ${esito}\n`;
+                    md += `―――――――\n\n`;
+                }
+                else if (type === 'fermo') {
+                    const veicoloEl = event.querySelector('.e-veicolo');
+                    const targaEl = event.querySelector('.e-targa');
+                    const sanzioniEl = event.querySelector('.e-sanzioni');
+                    const esitoEl = event.querySelector('.e-esito');
+
+                    const veicolo = veicoloEl ? veicoloEl.value.trim() : "";
+                    const targa = targaEl ? targaEl.value.trim() : "";
+                    const sanzioni = sanzioniEl ? sanzioniEl.value : "";
+                    const esito = esitoEl ? esitoEl.value : "";
+
+                    md += `―――――――\n`;
+                    md += `${time} • Si procede con: Fermo Stradale & Sanzioni CdS\n`;
+                    if (veicolo) md += `➥ Veicolo: ${veicolo}\n`;
+                    if (targa) md += `➥ Targa: ${targa.toUpperCase()}\n`;
+                    md += `➥ Sanzioni / Infrazioni:\n`;
+                    sanzioni.split('\n').forEach(sanz => {
+                        if(sanz.trim()) md += `   - ${sanz.trim()}\n`;
+                    });
+                    md += `➥ Esito: ${esito}\n`;
+                    md += `―――――――\n\n`;
+                }
+                else if (type === 'custom') {
+                    const sezioneEl = event.querySelector('.e-sezione');
+                    const testoEl = event.querySelector('.e-testo');
+                    const sezione = sezioneEl ? sezioneEl.value.trim() : "";
+                    const testo = testoEl ? testoEl.value.trim() : "";
+
+                    if(sezione) {
+                        md += `――――― ${sezione.toUpperCase()} ―――――\n`;
+                    }
+                    md += `${time} • ${testo}\n\n`;
+                }
+                else if (type === 'desk') {
+                    const descEl = event.querySelector('.e-desc');
+                    const desc = descEl ? descEl.value : "";
+                    md += `――――― DESK ―――――\n`;
+                    md += `${time} • ${desc}\n\n`;
+                }
+                else if (type === 'sparatoria') {
+                    const luogoEl = event.querySelector('.e-luogo');
+                    const soggettoEl = event.querySelector('.e-soggetto');
+                    const descEl = event.querySelector('.e-descrizione');
+                    const esitoEl = event.querySelector('.e-esito');
+
+                    const luogo = luogoEl ? luogoEl.value : "";
+                    const soggetto = soggettoEl ? soggettoEl.value : "";
+                    const desc = descEl ? descEl.value : "";
+                    const esito = esitoEl ? esitoEl.value : "";
+
+                    md += `―――――――\n`;
+                    md += `${time} • Sparatoria\n`;
+                    md += `➥ Luogo: ${luogo}\n`;
+                    md += `➥ Soggetti coinvolti: ${soggetto}\n`;
+                    md += `➥ Descrizione: ${desc}\n`;
+                    md += `➥ Esito: ${esito}\n`;
+                    md += `―――――――\n\n`;
+                }
+                else if (type === 'inseguimento') {
+                    const veicoloEl = event.querySelector('.e-veicolo');
+                    const soggettoEl = event.querySelector('.e-soggetto');
+                    const dinamicaEl = event.querySelector('.e-dinamica');
+                    const esitoEl = event.querySelector('.e-esito');
+
+                    const veicolo = veicoloEl ? veicoloEl.value : "";
+                    const soggetto = soggettoEl ? soggettoEl.value : "";
+                    const dinamica = dinamicaEl ? dinamicaEl.value : "";
+                    const esito = esitoEl ? esitoEl.value : "";
+
+                    md += `―――――――\n`;
+                    md += `${time} • Inseguimento\n`;
+                    md += `➥ Veicolo / Targa: ${veicolo}\n`;
+                    md += `➥ Soggetto: ${soggetto}\n`;
+                    md += `➥ Percorso / Dinamica: ${dinamica}\n`;
+                    md += `➥ Esito: ${esito}\n`;
+                    md += `―――――――\n\n`;
+                }
+                else if (type === 'briefing') {
+                    const luogoEl = event.querySelector('.e-luogo');
+                    const partecipantiEl = event.querySelector('.e-partecipanti');
+                    const descEl = event.querySelector('.e-descrizione');
+                    const noteEl = event.querySelector('.e-note');
+
+                    const luogo = luogoEl ? luogoEl.value : "";
+                    const partecipanti = partecipantiEl ? partecipantiEl.value : "";
+                    const desc = descEl ? descEl.value : "";
+                    const note = noteEl ? noteEl.value : "";
+
+                    md += `――――― BRIEFING OPERATIVO ―――――\n`;
+                    md += `${time} • Luogo: ${luogo}\n`;
+                    md += `➥ Partecipanti: ${partecipanti}\n`;
+                    md += `➥ Argomento / Ordini impartiti: ${desc}\n`;
+                    if (note) {
+                        md += `➥ Note: ${note}\n`;
+                    }
+                    md += `\n`;
+                }
+                else if (type === 'repartuale') {
+                    const repartoEl = event.querySelector('.e-reparto');
+                    const attivitaEl = event.querySelector('.e-attivita');
+                    const descEl = event.querySelector('.e-descrizione');
+                    const esercenteEl = event.querySelector('.e-esercente');
+
+                    const reparto = repartoEl && repartoEl.value ? repartoEl.value : "";
+                    const attivita = attivitaEl && attivitaEl.value ? attivitaEl.value : "";
+                    const desc = descEl ? descEl.value : "";
+                    const esercente = esercenteEl ? esercenteEl.value : "";
+
+                    // Stampa l'intestazione del reparto solo se non è la prosecuzione
+                    // di un gruppo già aperto per lo stesso identico reparto
+                    if (!(repartualeGroupOpen && repartualeGroupReparto === reparto)) {
+                        if (repartualeGroupOpen) {
+                            // Cambio di reparto: chiude il gruppo precedente prima di aprirne uno nuovo
+                            md += `\n`;
+                        }
+                        md += `――――― ATTIVITÀ REPARTUALI${reparto ? ' - ' + reparto.toUpperCase() : ''} ―――――\n`;
+                        repartualeGroupOpen = true;
+                        repartualeGroupReparto = reparto;
+                    }
+
+                    md += `${time} • Attività: ${attivita || 'N/D'}\n`;
+
+                    if (reparto === "P.E.F." || reparto === "A.D.M.") {
+                        md += `➥ Esercente Commerciale: ${esercente}\n`;
+                    }
+
+                    if (desc) {
+                        md += `➥ Descrizione: ${desc}\n`;
+                    }
+                }
+            });
+
+            // Chiude un eventuale gruppo di Attività Repartuali rimasto aperto a fine timeline
+            if (repartualeGroupOpen) {
+                md += `\n`;
+            }
+
+            if (oraFine) {
+                md += `${oraFine} • [${grado}] ${nome} esce dal servizio\n`;
+            }
+
+            previewEl.textContent = md;
+        }
+
+        function copiaRapporto() {
+            const previewEl = document.getElementById('previewOutput');
+            if (!previewEl) return;
+            const textToCopy = previewEl.textContent;
+            const textArea = document.createElement("textarea");
+            textArea.value = textToCopy;
+            textArea.style.position = "fixed";
+            textArea.style.opacity = "0";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                mostraToast("📝 Rapporto copiato negli appunti!");
+            } catch (err) {}
+            document.body.removeChild(textArea);
+        }
+
+        function salvaRapportoRegistro() {
+            const previewEl = document.getElementById('previewOutput');
+            const gradoEl = document.getElementById('user-grado');
+            const nomeEl = document.getElementById('user-nome');
+            if (!previewEl) return;
+
+            const content = previewEl.textContent;
+            const dataOggi = new Date().toLocaleDateString();
+            const autore = `[${gradoEl ? gradoEl.value : ''}] ${nomeEl ? nomeEl.value : 'Operatore'}`;
+            
+            savedReports.unshift({ id: Date.now(), data: dataOggi, autore: autore, text: content });
+            localStorage.setItem('gdf_savedReports', JSON.stringify(savedReports));
+
+            const savedCountEl = document.getElementById('saved-count');
+            if (savedCountEl) savedCountEl.textContent = savedReports.length;
+            aggiornaListaRegistro();
+            mostraToast("💾 Rapporto salvato nel registro!");
+        }
+
+        function aggiornaListaRegistro() {
+            const container = document.getElementById('registro-list');
+            const emptyEl = document.getElementById('registro-empty');
+            if (!container || !emptyEl) return;
+            
+            if(savedReports.length === 0) {
+                emptyEl.style.display = 'block';
+                return;
+            }
+            emptyEl.style.display = 'none';
+
+            let html = '';
+            savedReports.forEach(r => {
+                html += `
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-3 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-500">${r.data} - Autore: ${r.autore}</span>
+                            <pre class="text-xs font-mono text-slate-700 mt-1 max-h-20 overflow-y-hidden">${r.text}</pre>
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <button onclick="copiaRapportoSalvato(${r.id})" class="bg-gdf-yellow hover:bg-yellow-400 text-slate-900 font-semibold px-3 py-1.5 rounded text-xs transition-colors"><i class="fa-regular fa-copy"></i> Copia</button>
+                            <button onclick="eliminaRapportoSalvato(${r.id})" class="bg-red-100 hover:bg-red-200 text-red-700 font-semibold px-3 py-1.5 rounded text-xs transition-colors"><i class="fa-solid fa-trash"></i> Elimina</button>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function copiaRapportoSalvato(id) {
+            const r = savedReports.find(x => x.id === id);
+            if(!r) return;
+            const textArea = document.createElement("textarea");
+            textArea.value = r.text;
+            textArea.style.position = "fixed";
+            textArea.style.opacity = "0";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                mostraToast("📝 Rapporto d'archivio copiato!");
+            } catch (err) {}
+            document.body.removeChild(textArea);
+        }
+
+        function eliminaRapportoSalvato(id) {
+            savedReports = savedReports.filter(x => x.id !== id);
+            localStorage.setItem('gdf_savedReports', JSON.stringify(savedReports));
+            const savedCountEl = document.getElementById('saved-count');
+            if (savedCountEl) savedCountEl.textContent = savedReports.length;
+            aggiornaListaRegistro();
+            mostraToast("🗑️ Rapporto eliminato dall'archivio.");
+        }
+
+        function mostraToast(msg) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            if (!toast || !toastMsg) return;
+            toastMsg.textContent = msg;
+            toast.style.opacity = '1';
+            setTimeout(() => {
+                toast.style.opacity = '0';
+            }, 3000);
+        }
+    </script>
+        <footer class="mt-auto py-4 text-center text-xs text-slate-400 border-t border-slate-300 bg-white shrink-0">
+    <p>
+        <i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i> 
+        <strong>Disclaimer GDR:</strong> Questo file è creato per fini ludici nel contesto di un gioco di ruolo (GTA RP). I dati presenti sono fittizi e non possiedono validità legale in contesti reali.
+    </p>
+</footer>
+</body>
+</html>
